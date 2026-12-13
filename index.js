@@ -237,26 +237,57 @@ client.on('guildMemberAdd', async m => {
 
 // ─── buttons / menus ───
 client.on('interactionCreate', async i => {
+    const formFields = {
+        mm: [
+            ['trade_partner', 'Who are you trading with?', TextInputStyle.Short, true, 'Discord username or user ID'],
+            ['trade_items', 'What are you trading?', TextInputStyle.Paragraph, true, 'List both sides of the trade'],
+            ['trade_platform', 'Which game / platform?', TextInputStyle.Short, true, 'e.g. Roblox / MM2'],
+            ['trade_value', 'Estimated value (optional)', TextInputStyle.Short, false, 'Approximate value, if known'],
+            ['trade_extra', 'Anything else staff should know?', TextInputStyle.Paragraph, false, 'Additional details']
+        ],
+        automm: [
+            ['amm_service', 'What do you need help with?', TextInputStyle.Short, true, 'AutoMM question / request'],
+            ['amm_asset', 'Which asset or currency?', TextInputStyle.Short, false, 'e.g. BTC, ETH, MM2 items'],
+            ['amm_platform', 'Which platform / network?', TextInputStyle.Short, false, 'If applicable'],
+            ['amm_reference', 'Reference ID (optional)', TextInputStyle.Short, false, 'Do not share passwords or private keys'],
+            ['amm_details', 'Describe your request', TextInputStyle.Paragraph, true, 'Explain what you need help with']
+        ],
+        items: [
+            ['item_names', 'Which MM2 items?', TextInputStyle.Paragraph, true, 'List the items you are interested in'],
+            ['item_quantity', 'Quantity (optional)', TextInputStyle.Short, false, 'How many?'],
+            ['item_platform', 'Your Roblox username', TextInputStyle.Short, true, 'Username only; never share your password'],
+            ['item_reference', 'Reference (optional)', TextInputStyle.Short, false, 'Any relevant reference'],
+            ['item_extra', 'Additional details', TextInputStyle.Paragraph, false, 'Anything else staff should know?']
+        ],
+        support: [
+            ['support_topic', 'What do you need help with?', TextInputStyle.Short, true, 'Help / application / report / other'],
+            ['support_details', 'Describe the issue', TextInputStyle.Paragraph, true, 'Give staff the details they need'],
+            ['support_reference', 'Relevant ID (optional)', TextInputStyle.Short, false, 'Ticket / message / transaction reference'],
+            ['support_user', 'Relevant username (optional)', TextInputStyle.Short, false, 'Username only'],
+            ['support_extra', 'Anything else? (optional)', TextInputStyle.Paragraph, false, 'Additional context']
+        ]
+    };
+    const labels = { mm: 'Middleman Request', automm: 'AutoMM Help Request', items: 'MM2 Item Request', support: 'Support Request' };
+    const openForm = (kind) => {
+        const modal = new ModalBuilder().setCustomId(kind + '_request_form').setTitle(labels[kind]);
+        modal.addComponents(...formFields[kind].map(([id, label, style, required, placeholder]) =>
+            new ActionRowBuilder().addComponents(
+                new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style)
+                    .setRequired(required).setMaxLength(style === TextInputStyle.Paragraph ? 1000 : 100)
+                    .setPlaceholder(placeholder)
+            )
+        ));
+        return i.showModal(modal);
+    };
+
     if (i.isButton()) {
-        if (i.customId === 'mm_tix') {
-            const modal = new ModalBuilder()
-                .setCustomId('mm_request_form')
-                .setTitle('Middleman Request');
-            const fields = [
-                new TextInputBuilder().setCustomId('trade_partner').setLabel('Who are you trading with?').setStyle(TextInputStyle.Short).setPlaceholder('Discord username or user ID').setRequired(true).setMaxLength(100),
-                new TextInputBuilder().setCustomId('trade_items').setLabel('What are you trading?').setStyle(TextInputStyle.Paragraph).setPlaceholder('List the items / currency on both sides').setRequired(true).setMaxLength(1000),
-                new TextInputBuilder().setCustomId('trade_platform').setLabel('Where will the trade happen?').setStyle(TextInputStyle.Short).setPlaceholder('e.g. Roblox / MM2').setRequired(true).setMaxLength(100),
-                new TextInputBuilder().setCustomId('trade_value').setLabel('Estimated trade value (optional)').setStyle(TextInputStyle.Short).setPlaceholder('Approximate value, if known').setRequired(false).setMaxLength(100),
-                new TextInputBuilder().setCustomId('trade_extra').setLabel('Anything else staff should know?').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1000)
-            ];
-            modal.addComponents(...fields.map(field => new ActionRowBuilder().addComponents(field)));
-            return i.showModal(modal);
-        }
-        if (i.customId === 'sup_tix') {
-            await i.deferReply({ ephemeral: true });
-            const ch = await mkTicket(i.guild, i.user, 'Support');
-            return i.editReply({ content: '✅ your ticket: <#' + ch.id + '>' });
-        }
+        const buttons = {
+            mm_tix: 'mm',
+            automm_tix: 'automm',
+            item_tix: 'items',
+            sup_tix: 'support'
+        };
+        if (buttons[i.customId]) return openForm(buttons[i.customId]);
         if (i.customId === 'flop_yes') {
             const r = i.guild.roles.cache.get(C('flopRole'));
             if (!r) return i.reply({ content: 'flop role not set', ephemeral: true });
@@ -265,34 +296,33 @@ client.on('interactionCreate', async i => {
         }
         if (i.customId === 'mm_check') {
             return i.reply({ embeds: [E('🤝 Understanding Check',
-                'A **Middleman** holds both sides of a trade (items or crypto) and releases them at the same time, so nobody can get scammed.\n\n**Never** hand over your items without verifying the MM first.')], ephemeral: true });
+                'A **Middleman** holds both sides of a trade and coordinates the exchange. Always verify staff identity and never share passwords, private keys, or recovery codes.')], ephemeral: true });
         }
     }
-    if (i.isModalSubmit() && i.customId === 'mm_request_form') {
+
+    if (i.isModalSubmit() && i.customId.endsWith('_request_form')) {
+        const kind = i.customId.replace('_request_form', '');
+        if (!formFields[kind]) return;
         await i.deferReply({ ephemeral: true });
-        const ch = await mkTicket(i.guild, i.user, 'Middleman');
-        const answer = id => i.fields.getTextInputValue(id).trim() || 'Not provided';
-        await ch.send({
-            embeds: [E('📋 Middleman Request Details',
-                '**Requested by:** <@' + i.user.id + '>\n' +
-                '**Trading with:** ' + answer('trade_partner') + '\n' +
-                '**What is being traded:**\n' + answer('trade_items') + '\n\n' +
-                '**Platform:** ' + answer('trade_platform') + '\n' +
-                '**Estimated value:** ' + answer('trade_value') + '\n' +
-                '**Additional information:**\n' + answer('trade_extra'))]
+        const typeNames = { mm: 'Middleman', automm: 'AutoMM Help', items: 'MM2 Item Request', support: 'Support' };
+        const ch = await mkTicket(i.guild, i.user, typeNames[kind]);
+        const values = formFields[kind].map(([id, label]) => {
+            const value = i.fields.getTextInputValue(id).trim();
+            return '**' + label + '**\n' + (value || 'Not provided');
         });
-        return i.editReply({ content: '✅ Your middleman request was submitted: <#' + ch.id + '>' });
+        await ch.send({
+            embeds: [E('📋 ' + typeNames[kind] + ' Details',
+                '**Requested by:** <@' + i.user.id + '>\n\n' + values.join('\n\n'))]
+        });
+        return i.editReply({ content: '✅ Your request was submitted: <#' + ch.id + '>' });
     }
+
     if (i.isStringSelectMenu() && (i.customId === 'shopmenu' || i.customId === 'shopdirect')) {
-        const p = {
-            mm: ['🤝 Middleman Service', 'A trusted middleman holds both sides of your trade. Open a ticket to request one.'],
-            amm: ['🤖 AutoMM Crypto Escrow', 'Automated crypto escrow. Send your deposit, bot confirms, trade releases.'],
-            items: ['🎁 MM2 Items', 'Browse our item catalogue — open a ticket to buy.'],
-            sup: ['🎫 Support', 'Questions, MM applications, or scam reports.'],
-            vch: ['⭐ Vouches', 'Check our completed trades channel!']
-        };
-        const x = p[i.values[0]] || ['Shop', ''];
-        return i.reply({ embeds: [E(x[0], x[1])], ephemeral: true });
+        const selected = { mm: 'mm', amm: 'automm', items: 'items', sup: 'support' }[i.values[0]];
+        if (selected) return openForm(selected);
+        if (i.values[0] === 'vch') {
+            return i.reply({ embeds: [E('⭐ Vouches', 'Check the server vouches channel for completed trade feedback.')], ephemeral: true });
+        }
     }
 });
 
@@ -696,11 +726,12 @@ client.on('messageCreate', async msg => {
             (C('vouchCh') ? '\n⭐ Vouches: <#' + C('vouchCh') + '>' : ''))],
             components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('mm_tix').setLabel('🎫 Request Middleman').setStyle(ButtonStyle.Primary))] });
         if (cmd === 'supportpanel') return msg.channel.send({ embeds: [E('🎫 Support Center',
-            'Need help? Applying for MM? Reporting a scam? Open a ticket and our team will assist you.')],
+            'Need help, applying for staff, or reporting an issue? Complete the short form and our team will assist you.')],
             components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('sup_tix').setLabel('🎫 Open Support Ticket').setStyle(ButtonStyle.Secondary))] });
-        if (cmd === 'automm') return msg.channel.send({ embeds: [E('🤖 Automated Crypto Escrow',
-            'Send your deposit to one of our wallets:\n\n' + Object.entries(db.cfg.wallets).map(([c,a]) => db.cfg.cEmojis[c] + ' **' + c.toUpperCase() + ':** `' + (a || '—') + '`').join('\n') + '\n\nThen open a ticket — the bot will detect your deposit and confirm release.')] });
-        if (cmd === 'panel') return msg.channel.send({ embeds: [E('🛒 ' + C('name'), 'Welcome to **' + C('name') + '** — pick a product below.')],
+        if (cmd === 'automm') return msg.channel.send({ embeds: [E('🤖 AutoMM Help & Requests',
+            'Need help or have a question about AutoMM? Submit the form below and staff will assist. Never share passwords, private keys, recovery phrases, or other sensitive credentials.')],
+            components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('automm_tix').setLabel('🤖 AutoMM Request').setStyle(ButtonStyle.Primary))] });
+        if (cmd === 'panel') return msg.channel.send({ embeds: [E('🛒 ' + C('name'), 'Welcome to **' + C('name') + '** — choose a service to open its request form.')],
             components: [new ActionRowBuilder().addComponents(
                 new StringSelectMenuBuilder().setCustomId('shopmenu').setPlaceholder('Select a product...')
                     .addOptions(
