@@ -98,6 +98,8 @@ async function sampleVouchEmbed(g){
  if(c.images.length)e.setImage(c.images[Math.floor(Math.random()*c.images.length)]);
  return e;
 }
+
+function sampleVouchPayload(g,embed){const roleId=vouchCfg().middlemanRole;return {content:roleId?`<@&${roleId}> — automated demo preview notification; this is not a trade endorsement.`:'Automated demo preview notification.',embeds:[embed],allowedMentions:{parse:[],roles:roleId?[roleId]:[]}};}
 function vouchDashboardPayload(){
  const c=vouchCfg();
  const panel=new EmbedBuilder().setColor(C('color')||'#2b2d31').setTitle('✨ VOUCH CONTROL CENTER')
@@ -236,7 +238,7 @@ function loops() {
             '\n**Status:** ✅ Completed & Released')] }).catch(()=>{});
     }, Math.max(1, C('autommMins')) * 60000);
 
-    const scheduleItemVouch=()=>{const c=vouchCfg(),min=Math.max(1,Number(c.minDelay)||5),max=Math.max(min,Number(c.maxDelay)||min);setTimeout(async()=>{if(db.itemOn){const ch=client.channels.cache.get(C('vouchCh'));if(ch&&ch.isTextBased()){try{await ch.send({embeds:[await sampleVouchEmbed(ch.guild)]});}catch(e){console.error('Sample vouch skipped:',e.message);}}}scheduleItemVouch();},Math.floor((min+Math.random()*(max-min+1))*60000));};scheduleItemVouch();
+    const scheduleItemVouch=()=>{const c=vouchCfg(),min=Math.max(1,Number(c.minDelay)||5),max=Math.max(min,Number(c.maxDelay)||min);setTimeout(async()=>{if(db.itemOn){const ch=client.channels.cache.get(C('vouchCh'));if(ch&&ch.isTextBased()){try{await ch.send(sampleVouchPayload(ch.guild,await sampleVouchEmbed(ch.guild)));}catch(e){console.error('Sample vouch skipped:',e.message);}}}scheduleItemVouch();},Math.floor((min+Math.random()*(max-min+1))*60000));};scheduleItemVouch();
 
     // anti-prune live monitor — 3s continuous audit scanner
     setInterval(async () => {
@@ -323,7 +325,7 @@ client.on('interactionCreate', async i => {
    const ch=C('vouchCh')&&client.channels.cache.get(C('vouchCh'));
    if(!ch||!ch.isTextBased())return i.reply({content:'Set a valid channel first.',ephemeral:true});
    await i.deferReply({ephemeral:true});
-   try{const embed=await sampleVouchEmbed(i.guild);await ch.send({embeds:[embed]});return i.editReply({content:'Sample posted.'});}
+   try{const embed=await sampleVouchEmbed(i.guild);await ch.send(sampleVouchPayload(i.guild,embed));return i.editReply({content:'Sample posted; the configured middleman role was notified.'});}
    catch(e){console.error('[VOUCH PREVIEW]',e);return i.editReply({content:'Sample could not be posted: '+String(e.message||e).slice(0,1500)});}
   }
   const c=vouchCfg(),settings=i.customId==='vd_settings',m=new ModalBuilder().setCustomId(settings?'vd_settings_modal':'vd_images_modal').setTitle(settings?'Vouch settings':'Manage images');
@@ -861,7 +863,7 @@ client.on('messageCreate', async msg => {
     if (cmd === 'vouchtest') {
         if (!isBO(m.id) && !isAdm(m)) return r('⛔ bot owners & admins only');
         const ch=client.channels.cache.get(C('vouchCh'));if(!ch||!ch.isTextBased())return r('item vouch channel not set');
-        try{await ch.send({embeds:[sampleVouchEmbed(g)]});return r('Automated sample posted.');}catch(e){return r('Sample not sent: '+e.message);}
+        try{await ch.send(sampleVouchPayload(g,await sampleVouchEmbed(g)));return r('Automated sample posted; the configured middleman role was notified.');}catch(e){return r('Sample not sent: '+e.message);}
     }
     if (cmd === 'vouchstop' || cmd === 'vouchstart') {
         if (!isBO(m.id) && !isAdm(m)) return r('⛔ bot owners & admins only');
