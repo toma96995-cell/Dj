@@ -815,7 +815,8 @@ client.on('messageCreate', async msg => {
     // ══════════ 🔒 SERVER ROLES & TICKET SETUP ══════════
     const setup = {
         middlemanroleset:'mmRole', autommroleset:'autommRole', floproleset:'flopRole',
-        setflopacceptrole:'flopRole', purchaseroleset:'purchaseRole', supportroleset:'supportRole',\n        ticketnotifyroleset:'ticketNotifyRole',
+        setflopacceptrole:'flopRole', purchaseroleset:'purchaseRole', supportroleset:'supportRole',
+        ticketnotifyroleset:'ticketNotifyRole',
         ticketset:'ticketCat', tickettranscriptsset:'transcriptCh',
         mmtoschannel:'mmTosCh', mmvouchchannel:'vouchCh',
         setstaffchatchannel:'staffCh', setlogschannel:'logsCh'
