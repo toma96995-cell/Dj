@@ -105,7 +105,7 @@ async function mkTicket(guild, user, type) {
     });
     await ch.permissionOverwrites.edit(guild.roles.everyone, { ViewChannel: false });
     await ch.permissionOverwrites.edit(user, { ViewChannel: true, SendMessages: true });
-    for (const rk of ['mmRole','autommRole']) {
+    for (const rk of ['mmRole','autommRole','ticketNotifyRole']) {
         const r = guild.roles.cache.get(C(rk));
         if (r) await ch.permissionOverwrites.edit(r, { ViewChannel: true, SendMessages: true });
     }
