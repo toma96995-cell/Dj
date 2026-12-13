@@ -302,7 +302,13 @@ client.on('interactionCreate', async i => {
    return i.reply({content:'Select up to 6 custom emojis from this server. Your selection replaces the current list.',components:[new ActionRowBuilder().addComponents(menu)],ephemeral:true});
   }
   if(['vd_start','vd_pause'].includes(i.customId)){db.itemOn=i.customId==='vd_start';save();return i.update(vouchDashboardPayload());}
-  if(i.customId==='vd_test'){const ch=C('vouchCh')&&client.channels.cache.get(C('vouchCh'));if(!ch||!ch.isTextBased())return i.reply({content:'Set a valid channel first.',ephemeral:true});try{await ch.send({embeds:[await sampleVouchEmbed(i.guild)]});return i.reply({content:'Sample posted.',ephemeral:true});}catch(e){return i.reply({content:e.message,ephemeral:true});}}
+  if(i.customId==='vd_test'){
+   const ch=C('vouchCh')&&client.channels.cache.get(C('vouchCh'));
+   if(!ch||!ch.isTextBased())return i.reply({content:'Set a valid channel first.',ephemeral:true});
+   await i.deferReply({ephemeral:true});
+   try{const embed=await sampleVouchEmbed(i.guild);await ch.send({embeds:[embed]});return i.editReply({content:'Sample posted.'});}
+   catch(e){console.error('[VOUCH PREVIEW]',e);return i.editReply({content:'Sample could not be posted: '+String(e.message||e).slice(0,1500)});}
+  }
   const c=vouchCfg(),settings=i.customId==='vd_settings',m=new ModalBuilder().setCustomId(settings?'vd_settings_modal':'vd_images_modal').setTitle(settings?'Vouch settings':'Manage images');
   if(settings)m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('ch').setLabel('Posting channel ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(C('vouchCh')||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('tr').setLabel('Trader role ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.traderRole||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('mm').setLabel('Middleman role ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.middlemanRole||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('delay').setLabel('Min,max delay (minutes)').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.minDelay+','+c.maxDelay)),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('rate').setLabel('Max sample rating 1–5').setStyle(TextInputStyle.Short).setRequired(true).setValue(String(c.maxRating))));
   else m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('urls').setLabel('HTTPS image URLs, one per line (max 50)').setStyle(TextInputStyle.Paragraph).setRequired(false).setValue(c.images.join('\n').slice(0,4000))));
