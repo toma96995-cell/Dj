@@ -327,10 +327,19 @@ client.on('interactionCreate', async i => {
         if (!i.guild || !info) return i.reply({ content: 'This ticket is no longer active.', ephemeral: true });
         if (!ticketStaff(i.member, info)) return i.reply({ content: 'Only the assigned ticket staff or an administrator can use this control.', ephemeral: true });
         const raw = i.fields.getTextInputValue('member_id').trim();
-        const id = raw.match(/\d{15,22}/)?.[0];
-        if (!id) return i.reply({ content: 'Enter a valid Discord user ID or mention.', ephemeral: true });
-        const member = await i.guild.members.fetch(id).catch(() => null);
-        if (!member) return i.reply({ content: 'That member is not in this server.', ephemeral: true });
+        const mentionMatch = raw.match(/^<@!?([0-9]{15,22})>$/);
+        const idMatch = raw.match(/^([0-9]{15,22})$/);
+        const id = mentionMatch?.[1] || idMatch?.[1];
+        let member = id ? await i.guild.members.fetch(id).catch(() => null) : null;
+        if (!member && raw) {
+            const needle = raw.replace(/^@/, '').toLocaleLowerCase();
+            const matches = i.guild.members.cache.filter(m =>
+                [m.user.username, m.user.tag, m.displayName].some(name => name && name.toLocaleLowerCase() === needle)
+            );
+            if (matches.size === 1) member = matches.first();
+            else if (matches.size > 1) return i.reply({ content: 'That name matches multiple members. Please paste their Discord mention or user ID.', ephemeral: true });
+        }
+        if (!member) return i.reply({ content: 'Member not found. Paste their Discord mention, user ID, or exact unique username/display name.', ephemeral: true });
         await i.channel.permissionOverwrites.edit(member, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
         if (i.customId === 'ticket_transfer_modal') {
             info.claimer = member.id; save();
@@ -417,6 +426,18 @@ client.on('messageCreate', async msg => {
         return first;
     };
     const men = msg.mentions.members.first();
+    const resolveTicketMember = async value => {
+        const mention = value?.match(/^<@!?(\d{15,22})>$/);
+        const rawId = value?.match(/^(\d{15,22})$/);
+        const id = mention?.[1] || rawId?.[1];
+        if (id) return g.members.fetch(id).catch(() => null);
+        if (!value) return null;
+        const needle = value.replace(/^@/, '').toLocaleLowerCase();
+        const matches = g.members.cache.filter(member =>
+            [member.user.username, member.user.tag, member.displayName].some(name => name && name.toLocaleLowerCase() === needle)
+        );
+        return matches.size === 1 ? matches.first() : null;
+    };
     const time = s => { const u = {s:1,m:60,h:3600,d:86400}; return parseInt(s) * (u[s.slice(-1)] || 60) * 1000; };
 
     // ══════════ 👑 PRIMARY OWNERS ══════════
@@ -457,19 +478,22 @@ client.on('messageCreate', async msg => {
     }
     if (cmd === 'transfer') {
         if (!isTicket(msg.channel)) return r('not a ticket channel');
-        if (!men) return r('Usage: `.transfer @user`');
-        await msg.channel.permissionOverwrites.edit(men, { ViewChannel: true, SendMessages: true, ManageMessages: true });
-        if (db.tix[msg.channel.id]) { db.tix[msg.channel.id].claimer = men.id; save(); }
-        return r(E('🔄 Ticket Transferred', 'Ticket transferred to <@' + men.id + '>. Permissions & claimer updated.'));
+        const target = men || await resolveTicketMember(args[0]);
+        if (!target) return r('Usage: \`.transfer @user\` — mention the member, paste their ID, or use an exact unique username.');
+        await msg.channel.permissionOverwrites.edit(target, { ViewChannel: true, SendMessages: true, ManageMessages: true });
+        if (db.tix[msg.channel.id]) { db.tix[msg.channel.id].claimer = target.id; save(); }
+        return r(E('🔄 Ticket Transferred', 'Ticket transferred to <@' + target.id + '>. Permissions & claimer updated.'));
     }
     if (cmd === 'close') {
         if (!isTicket(msg.channel)) return r('not a ticket channel');
         return shutTicket(msg.channel, m);
     }
     if (cmd === 'add') {
-        if (!men) return r('Usage: `.add @user`');
-        await msg.channel.permissionOverwrites.edit(men, { ViewChannel: true, SendMessages: true });
-        return r(E('➕ User Added', '<@' + men.id + '> can now see this ticket.'));
+        if (!isTicket(msg.channel)) return r('not a ticket channel');
+        const target = men || await resolveTicketMember(args[0]);
+        if (!target) return r('Usage: \`.add @user\` — mention the member, paste their ID, or use an exact unique username.');
+        await msg.channel.permissionOverwrites.edit(target, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
+        return r(E('➕ User Added', '<@' + target.id + '> can now see this ticket.'));
     }
     if (cmd === 'remove') {
         if (!men) return r('Usage: `.remove @user`');
