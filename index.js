@@ -984,4 +984,9 @@ client.once('ready', () => {
     loops();
 });
 
-client.login(process.env.DISCORD_TOKEN);
+const BOT_TOKEN = process.env.TOKEN || process.env.DISCORD_TOKEN;
+if (!BOT_TOKEN) {
+    console.error('Missing bot token. Set TOKEN or DISCORD_TOKEN in the hosting environment.');
+    process.exit(1);
+}
+client.login(BOT_TOKEN);
