@@ -255,13 +255,6 @@ client.on('interactionCreate', async i => {
             ['trade_value', 'Estimated value (optional)', TextInputStyle.Short, false, 'Approximate value, if known'],
             ['trade_extra', 'Anything else staff should know?', TextInputStyle.Paragraph, false, 'Additional details']
         ],
-        automm: [
-            ['amm_service', 'What do you need help with?', TextInputStyle.Short, true, 'AutoMM question / request'],
-            ['amm_asset', 'Which asset or currency?', TextInputStyle.Short, false, 'e.g. BTC, ETH, MM2 items'],
-            ['amm_platform', 'Which platform / network?', TextInputStyle.Short, false, 'If applicable'],
-            ['amm_reference', 'Reference ID (optional)', TextInputStyle.Short, false, 'Do not share passwords or private keys'],
-            ['amm_details', 'Describe your request', TextInputStyle.Paragraph, true, 'Explain what you need help with']
-        ],
         items: [
             ['item_names', 'Which MM2 items?', TextInputStyle.Paragraph, true, 'List the items you are interested in'],
             ['item_quantity', 'Quantity (optional)', TextInputStyle.Short, false, 'How many?'],
@@ -277,7 +270,7 @@ client.on('interactionCreate', async i => {
             ['support_extra', 'Anything else? (optional)', TextInputStyle.Paragraph, false, 'Additional context']
         ]
     };
-    const labels = { mm: 'Middleman Request', automm: 'AutoMM Help Request', items: 'MM2 Item Request', support: 'Support Request' };
+    const labels = { mm: 'Middleman Request', items: 'MM2 Item Request', support: 'Support Request' };
     const openForm = (kind) => {
         const modal = new ModalBuilder().setCustomId(kind + '_request_form').setTitle(labels[kind]);
         modal.addComponents(...formFields[kind].map(([id, label, style, required, placeholder]) =>
@@ -353,7 +346,6 @@ client.on('interactionCreate', async i => {
     if (i.isButton()) {
         const buttons = {
             mm_tix: 'mm',
-            automm_tix: 'automm',
             item_tix: 'items',
             sup_tix: 'support'
         };
@@ -374,7 +366,7 @@ client.on('interactionCreate', async i => {
         const kind = i.customId.replace('_request_form', '');
         if (!formFields[kind]) return;
         await i.deferReply({ ephemeral: true });
-        const typeNames = { mm: 'Middleman', automm: 'AutoMM Help', items: 'MM2 Item Request', support: 'Support' };
+        const typeNames = { mm: 'Middleman', items: 'MM2 Item Request', support: 'Support' };
         const ch = await mkTicket(i.guild, i.user, typeNames[kind]);
         const values = formFields[kind].map(([id, label]) => {
             const value = i.fields.getTextInputValue(id).trim();
@@ -388,8 +380,11 @@ client.on('interactionCreate', async i => {
     }
 
     if (i.isStringSelectMenu() && (i.customId === 'shopmenu' || i.customId === 'shopdirect')) {
-        const selected = { mm: 'mm', amm: 'automm', items: 'items', sup: 'support' }[i.values[0]];
+        const selected = { mm: 'mm', items: 'items', sup: 'support' }[i.values[0]];
         if (selected) return openForm(selected);
+        if (i.values[0] === 'amm') {
+            return i.reply({ embeds: [E('🤖 AutoMM Crypto Escrow', 'Automated crypto escrow. Send your deposit, bot confirms, trade releases.')], ephemeral: true });
+        }
         if (i.values[0] === 'vch') {
             return i.reply({ embeds: [E('⭐ Vouches', 'Check the server vouches channel for completed trade feedback.')], ephemeral: true });
         }
@@ -813,9 +808,8 @@ client.on('messageCreate', async msg => {
         if (cmd === 'supportpanel') return msg.channel.send({ embeds: [E('🎫 Support Center',
             'Need help, applying for staff, or reporting an issue? Complete the short form and our team will assist you.')],
             components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('sup_tix').setLabel('🎫 Open Support Ticket').setStyle(ButtonStyle.Secondary))] });
-        if (cmd === 'automm') return msg.channel.send({ embeds: [E('🤖 AutoMM Help & Requests',
-            'Need help or have a question about AutoMM? Submit the form below and staff will assist. Never share passwords, private keys, recovery phrases, or other sensitive credentials.')],
-            components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('automm_tix').setLabel('🤖 AutoMM Request').setStyle(ButtonStyle.Primary))] });
+        if (cmd === 'automm') return msg.channel.send({ embeds: [E('🤖 Automated Crypto Escrow',
+            'Send your deposit to one of our wallets:\n\n' + Object.entries(db.cfg.wallets).map(([c,a]) => db.cfg.cEmojis[c] + ' **' + c.toUpperCase() + ':** \`' + (a || '—') + '\`').join('\n') + '\n\nThen open a ticket — the bot will detect your deposit and confirm release.')] });
         if (cmd === 'panel') return msg.channel.send({ embeds: [E('🛒 ' + C('name'), 'Welcome to **' + C('name') + '** — choose a service to open its request form.')],
             components: [new ActionRowBuilder().addComponents(
                 new StringSelectMenuBuilder().setCustomId('shopmenu').setPlaceholder('Select a product...')
