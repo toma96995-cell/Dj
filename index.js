@@ -324,7 +324,7 @@ client.on('interactionCreate', async i => {
         if (!i.guild || !info) return i.reply({ content: 'This ticket is no longer active.', ephemeral: true });
         if (!ticketStaff(i.member, info)) return i.reply({ content: 'Only the assigned ticket staff or an administrator can use this control.', ephemeral: true });
         const raw = i.fields.getTextInputValue('member_id').trim();
-        const id = raw.match(/\\d{15,22}/)?.[0];
+        const id = raw.match(/\d{15,22}/)?.[0];
         if (!id) return i.reply({ content: 'Enter a valid Discord user ID or mention.', ephemeral: true });
         const member = await i.guild.members.fetch(id).catch(() => null);
         if (!member) return i.reply({ content: 'That member is not in this server.', ephemeral: true });
