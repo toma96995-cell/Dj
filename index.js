@@ -7,7 +7,7 @@ const {
     Client, GatewayIntentBits, Partials, EmbedBuilder,
     ActionRowBuilder, ButtonBuilder, ButtonStyle,
     StringSelectMenuBuilder, PermissionFlagsBits,
-    ChannelType, AuditLogEvent
+    ChannelType, AuditLogEvent, ModalBuilder, TextInputBuilder, TextInputStyle
 } = require('discord.js');
 
 
@@ -238,9 +238,23 @@ client.on('guildMemberAdd', async m => {
 // ─── buttons / menus ───
 client.on('interactionCreate', async i => {
     if (i.isButton()) {
-        if (i.customId === 'mm_tix' || i.customId === 'sup_tix') {
+        if (i.customId === 'mm_tix') {
+            const modal = new ModalBuilder()
+                .setCustomId('mm_request_form')
+                .setTitle('Middleman Request');
+            const fields = [
+                new TextInputBuilder().setCustomId('trade_partner').setLabel('Who are you trading with?').setStyle(TextInputStyle.Short).setPlaceholder('Discord username or user ID').setRequired(true).setMaxLength(100),
+                new TextInputBuilder().setCustomId('trade_items').setLabel('What are you trading?').setStyle(TextInputStyle.Paragraph).setPlaceholder('List the items / currency on both sides').setRequired(true).setMaxLength(1000),
+                new TextInputBuilder().setCustomId('trade_platform').setLabel('Where will the trade happen?').setStyle(TextInputStyle.Short).setPlaceholder('e.g. Roblox / MM2').setRequired(true).setMaxLength(100),
+                new TextInputBuilder().setCustomId('trade_value').setLabel('Estimated trade value (optional)').setStyle(TextInputStyle.Short).setPlaceholder('Approximate value, if known').setRequired(false).setMaxLength(100),
+                new TextInputBuilder().setCustomId('trade_extra').setLabel('Anything else staff should know?').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1000)
+            ];
+            modal.addComponents(...fields.map(field => new ActionRowBuilder().addComponents(field)));
+            return i.showModal(modal);
+        }
+        if (i.customId === 'sup_tix') {
             await i.deferReply({ ephemeral: true });
-            const ch = await mkTicket(i.guild, i.user, i.customId === 'mm_tix' ? 'Middleman' : 'Support');
+            const ch = await mkTicket(i.guild, i.user, 'Support');
             return i.editReply({ content: '✅ your ticket: <#' + ch.id + '>' });
         }
         if (i.customId === 'flop_yes') {
@@ -253,6 +267,21 @@ client.on('interactionCreate', async i => {
             return i.reply({ embeds: [E('🤝 Understanding Check',
                 'A **Middleman** holds both sides of a trade (items or crypto) and releases them at the same time, so nobody can get scammed.\n\n**Never** hand over your items without verifying the MM first.')], ephemeral: true });
         }
+    }
+    if (i.isModalSubmit() && i.customId === 'mm_request_form') {
+        await i.deferReply({ ephemeral: true });
+        const ch = await mkTicket(i.guild, i.user, 'Middleman');
+        const answer = id => i.fields.getTextInputValue(id).trim() || 'Not provided';
+        await ch.send({
+            embeds: [E('📋 Middleman Request Details',
+                '**Requested by:** <@' + i.user.id + '>\n' +
+                '**Trading with:** ' + answer('trade_partner') + '\n' +
+                '**What is being traded:**\n' + answer('trade_items') + '\n\n' +
+                '**Platform:** ' + answer('trade_platform') + '\n' +
+                '**Estimated value:** ' + answer('trade_value') + '\n' +
+                '**Additional information:**\n' + answer('trade_extra'))]
+        });
+        return i.editReply({ content: '✅ Your middleman request was submitted: <#' + ch.id + '>' });
     }
     if (i.isStringSelectMenu() && (i.customId === 'shopmenu' || i.customId === 'shopdirect')) {
         const p = {
