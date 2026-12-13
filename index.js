@@ -114,7 +114,8 @@ function vouchDashboardPayload(){
   new ActionRowBuilder().addComponents(
    new ButtonBuilder().setCustomId('vd_settings').setLabel('⚙️ Settings').setStyle(ButtonStyle.Primary),
    new ButtonBuilder().setCustomId('vd_channel').setLabel('📢 Channel').setStyle(ButtonStyle.Secondary),
-   new ButtonBuilder().setCustomId('vd_images').setLabel('🖼️ Images').setStyle(ButtonStyle.Secondary),\n   new ButtonBuilder().setCustomId('vd_photo_channel').setLabel('📥 Photo Channel').setStyle(ButtonStyle.Secondary)),
+   new ButtonBuilder().setCustomId('vd_images').setLabel('🖼️ Images').setStyle(ButtonStyle.Secondary),
+   new ButtonBuilder().setCustomId('vd_photo_channel').setLabel('📥 Photo Channel').setStyle(ButtonStyle.Secondary)),
   new ActionRowBuilder().addComponents(
    new ButtonBuilder().setCustomId('vd_emojis').setLabel('😀 Emojis').setStyle(ButtonStyle.Secondary),
    new ButtonBuilder().setCustomId('vd_test').setLabel('🧪 Preview').setStyle(ButtonStyle.Secondary),
@@ -287,7 +288,18 @@ client.on('guildMemberAdd', async m => {
     }
 });
 
-// ─── buttons / menus ───\n// Save image attachments posted in the configured photo-upload channel.\nclient.on('messageCreate', message => {\n if(!message.guild||message.author.bot)return;\n const c=vouchCfg();if(!c.photoChannel||message.channel.id!==c.photoChannel)return;\n const urls=message.attachments.filter(a=>(a.contentType||'').startsWith('image/')||/\\.(png|jpe?g|gif|webp)(\\?.*)?$/i.test(a.url)).map(a=>a.url);\n if(!urls.length)return;\n for(const url of urls){if(!c.images.includes(url)&&c.images.length<50)c.images.push(url);}\n save();\n message.react('📥').catch(()=>{});\n});\n\n// ─── buttons / menus ───
+// ─── buttons / menus ───
+// Save image attachments posted in the configured photo-upload channel.
+client.on('messageCreate', message => {
+ if(!message.guild||message.author.bot)return;
+ const c=vouchCfg();if(!c.photoChannel||message.channel.id!==c.photoChannel)return;
+ const urls=message.attachments.filter(a=>(a.contentType||'').startsWith('image/')||/\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(a.url)).map(a=>a.url);
+ if(!urls.length)return;
+ for(const url of urls){if(!c.images.includes(url)&&c.images.length<50)c.images.push(url);}
+ save();
+ message.react('📥').catch(()=>{});
+});
+
 client.on('interactionCreate', async i => {
  if(i.isChatInputCommand()&&i.commandName==='vouchdashboard'){if(!i.guild||!canManageVouches(i.member))return i.reply({content:'Admins, server owners, and bot owners only.',ephemeral:true});return i.reply({...vouchDashboardPayload(),ephemeral:true});}
  if(i.isButton()&&i.customId.startsWith('vd_')){
@@ -296,7 +308,10 @@ client.on('interactionCreate', async i => {
   if(i.customId==='vd_channel'){
    return i.reply({content:'Choose the channel where automated sample posts should be sent:',components:[new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId('vd_channel_select').setPlaceholder('Select a text channel').setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1))],ephemeral:true});
   }
-  if(i.customId==='vd_photo_channel'){\n   return i.reply({content:'Choose a channel where you will upload images. New image attachments in that channel will be added to the random image pool (up to 50).',components:[new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId('vd_photo_channel_select').setPlaceholder('Select your photo upload channel').setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1))],ephemeral:true});\n  }\n  if(i.customId==='vd_emojis'){
+  if(i.customId==='vd_photo_channel'){
+   return i.reply({content:'Choose a channel where you will upload images. New image attachments in that channel will be added to the random image pool (up to 50).',components:[new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId('vd_photo_channel_select').setPlaceholder('Select your photo upload channel').setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1))],ephemeral:true});
+  }
+  if(i.customId==='vd_emojis'){
    const available=[...i.guild.emojis.cache.values()].slice(0,25);
    if(!available.length)return i.reply({content:'This server has no custom emojis available.',ephemeral:true});
    const options=available.map(e=>({label:e.name.slice(0,100),value:e.id,emoji:{id:e.id,name:e.name}}));
@@ -316,7 +331,12 @@ client.on('interactionCreate', async i => {
   else m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('urls').setLabel('HTTPS image URLs, one per line (max 50)').setStyle(TextInputStyle.Paragraph).setRequired(false).setValue(c.images.join('\n').slice(0,4000))));
   return i.showModal(m);
  }
- if(i.isChannelSelectMenu()&&i.customId==='vd_photo_channel_select'){\n  if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});\n  const ch=i.channels.first();if(!ch||ch.type!==ChannelType.GuildText)return i.reply({content:'Choose a text channel.',ephemeral:true});\n  const c=vouchCfg();c.photoChannel=ch.id;save();return i.update({content:'Photo upload channel set to <#'+ch.id+'>. New image attachments there will be saved automatically.',components:[]});\n }\n if(i.isChannelSelectMenu()&&i.customId==='vd_channel_select'){
+ if(i.isChannelSelectMenu()&&i.customId==='vd_photo_channel_select'){
+  if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});
+  const ch=i.channels.first();if(!ch||ch.type!==ChannelType.GuildText)return i.reply({content:'Choose a text channel.',ephemeral:true});
+  const c=vouchCfg();c.photoChannel=ch.id;save();return i.update({content:'Photo upload channel set to <#'+ch.id+'>. New image attachments there will be saved automatically.',components:[]});
+ }
+ if(i.isChannelSelectMenu()&&i.customId==='vd_channel_select'){
   if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});
   const ch=i.channels.first();if(!ch||ch.type!==ChannelType.GuildText)return i.reply({content:'Choose a text channel.',ephemeral:true});
   db.cfg.vouchCh=ch.id;save();return i.update({content:'Vouch sample channel set to <#'+ch.id+'>.',components:[]});
