@@ -52,6 +52,7 @@ let db = {
         mmRole: '', autommRole: '', flopRole: '', purchaseRole: '', supportRole: '', ticketNotifyRole: '',
         ticketCat: '', transcriptCh: '', mmTosCh: '', vouchCh: '', autommCh: '',
         autommMins: 10, itemMins: 20,
+        vouchDashboard: { traderRole:'', middlemanRole:'', minDelay:5, maxDelay:40, maxRating:5, images:[] },
         staffCh: '', logsCh: '',
         wallets: { btc:'', eth:'', ltc:'', sol:'', usdt:'', usdc:'' },
         cEmojis: { btc:'₿', eth:'Ξ', ltc:'Ł', sol:'◎', usdt:'₮', usdc:'$' },
@@ -75,6 +76,20 @@ const isBO = id => isPO(id) || db.botOwners.includes(id);
 const isAdm = m => isPO(m.id) || m.id === m.guild.ownerId || m.permissions.has(PermissionFlagsBits.Administrator);
 const C = k => db.cfg[k] || '';
 const coins = ['btc','eth','ltc','sol','usdt','usdc'];
+const vouchCfg=()=>db.cfg.vouchDashboard||(db.cfg.vouchDashboard={traderRole:'',middlemanRole:'',minDelay:5,maxDelay:40,maxRating:5,images:[]});
+const canManageVouches=m=>Boolean(m&&(isAdm(m)||isBO(m.id)));
+function sampleVouchEmbed(g){
+ const c=vouchCfg(),ms=[...g.members.cache.values()],ts=ms.filter(x=>!x.user.bot&&x.roles.cache.has(c.traderRole)),mms=ms.filter(x=>!x.user.bot&&x.roles.cache.has(c.middlemanRole));
+ if(ts.length<2)throw Error('Trader role needs at least two cached members.');
+ if(!mms.length)throw Error('No cached member has the middleman role.');
+ const pool=db.cfg.items?.length?db.cfg.items:['MM2 item'],item=pool[Math.floor(Math.random()*pool.length)],rating=1+Math.floor(Math.random()*Math.max(1,Math.min(5,Number(c.maxRating)||5)));
+ const e=E((C('logo')||'⭐')+' Automated Vouch Sample','**AUTOMATED DEMO — NOT A REAL TRADE OR TESTIMONIAL**\n\n**Trader A:** Sample participant\n**Trader B:** Sample participant\n**Middleman:** Sample middleman\n**Item:** '+item+'\n**Sample rating:** '+'⭐'.repeat(rating)+' ('+rating+'/5)\n\n*For demonstration only; no member is represented as endorsing a real trade.*');
+ if(c.images?.length)e.setImage(c.images[Math.floor(Math.random()*c.images.length)]);return e;
+}
+function vouchDashboardPayload(){
+ const c=vouchCfg();return {embeds:[E('⭐ Automated Vouch Dashboard','**Status:** '+(db.itemOn?'🟢 Running':'⏸️ Paused')+'\n**Channel:** '+(C('vouchCh')?'<#'+C('vouchCh')+'>':'Not set')+'\n**Trader role:** '+(c.traderRole?'<@&'+c.traderRole+'>':'Not set')+'\n**Middleman role:** '+(c.middlemanRole?'<@&'+c.middlemanRole+'>':'Not set')+'\n**Delay:** '+c.minDelay+'–'+c.maxDelay+' minutes\n**Max rating:** '+c.maxRating+'/5\n**Images:** '+c.images.length+'/50\n\n*Automated demo content only.*')],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vd_settings').setLabel('Configure').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('vd_images').setLabel('Images').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId('vd_test').setLabel('Send sample').setStyle(ButtonStyle.Secondary)),new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vd_start').setLabel('Start').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId('vd_pause').setLabel('Pause').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId('vd_refresh').setLabel('Refresh').setStyle(ButtonStyle.Secondary))]};
+}
+
 
 // ─── embed builder ───
 function E(title, desc, footer = C('name')) {
@@ -185,15 +200,7 @@ function loops() {
             '\n**Status:** ✅ Completed & Released')] }).catch(()=>{});
     }, Math.max(1, C('autommMins')) * 60000);
 
-    setInterval(() => {
-        if (!db.itemOn) return;
-        const ch = client.channels.cache.get(C('vouchCh'));
-        if (!ch) return;
-        ch.send({ embeds: [E(C('logo') + ' Completed Trade',
-            '**Middleman:** ' + mmNames[Math.floor(Math.random()*mmNames.length)] +
-            '\n**Item:** 🎁 ' + db.cfg.items[Math.floor(Math.random()*db.cfg.items.length)] +
-            '\n**Status:** ✅ Trade Completed')] }).catch(()=>{});
-    }, Math.max(1, C('itemMins')) * 60000);
+    const scheduleItemVouch=()=>{const c=vouchCfg(),min=Math.max(1,Number(c.minDelay)||5),max=Math.max(min,Number(c.maxDelay)||min);setTimeout(async()=>{if(db.itemOn){const ch=client.channels.cache.get(C('vouchCh'));if(ch&&ch.isTextBased()){try{await ch.send({embeds:[sampleVouchEmbed(ch.guild)]});}catch(e){console.error('Sample vouch skipped:',e.message);}}}scheduleItemVouch();},Math.floor((min+Math.random()*(max-min+1))*60000));};scheduleItemVouch();
 
     // anti-prune live monitor — 3s continuous audit scanner
     setInterval(async () => {
@@ -247,6 +254,25 @@ client.on('guildMemberAdd', async m => {
 
 // ─── buttons / menus ───
 client.on('interactionCreate', async i => {
+ if(i.isChatInputCommand()&&i.commandName==='vouchdashboard'){if(!i.guild||!canManageVouches(i.member))return i.reply({content:'Admins, server owners, and bot owners only.',ephemeral:true});return i.reply({...vouchDashboardPayload(),ephemeral:true});}
+ if(i.isButton()&&i.customId.startsWith('vd_')){
+  if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});
+  if(i.customId==='vd_refresh')return i.update(vouchDashboardPayload());
+  if(['vd_start','vd_pause'].includes(i.customId)){db.itemOn=i.customId==='vd_start';save();return i.update(vouchDashboardPayload());}
+  if(i.customId==='vd_test'){const ch=C('vouchCh')&&client.channels.cache.get(C('vouchCh'));if(!ch||!ch.isTextBased())return i.reply({content:'Set a valid channel first.',ephemeral:true});try{await ch.send({embeds:[sampleVouchEmbed(i.guild)]});return i.reply({content:'Sample posted.',ephemeral:true});}catch(e){return i.reply({content:e.message,ephemeral:true});}}
+  const c=vouchCfg(),settings=i.customId==='vd_settings',m=new ModalBuilder().setCustomId(settings?'vd_settings_modal':'vd_images_modal').setTitle(settings?'Vouch settings':'Manage images');
+  if(settings)m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('ch').setLabel('Posting channel ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(C('vouchCh')||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('tr').setLabel('Trader role ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.traderRole||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('mm').setLabel('Middleman role ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.middlemanRole||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('delay').setLabel('Min,max delay (minutes)').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.minDelay+','+c.maxDelay)),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('rate').setLabel('Max sample rating 1–5').setStyle(TextInputStyle.Short).setRequired(true).setValue(String(c.maxRating))));
+  else m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('urls').setLabel('HTTPS image URLs, one per line (max 50)').setStyle(TextInputStyle.Paragraph).setRequired(false).setValue(c.images.join('\n').slice(0,4000))));
+  return i.showModal(m);
+ }
+ if(i.isModalSubmit()&&['vd_settings_modal','vd_images_modal'].includes(i.customId)){
+  if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});const c=vouchCfg();
+  if(i.customId==='vd_settings_modal'){const chId=i.fields.getTextInputValue('ch').trim().replace(/[<#>]/g,''),tr=i.fields.getTextInputValue('tr').trim().replace(/[<@&>]/g,''),mm=i.fields.getTextInputValue('mm').trim().replace(/[<@&>]/g,''),d=i.fields.getTextInputValue('delay').split(',').map(Number),rate=Number(i.fields.getTextInputValue('rate')),ch=i.guild.channels.cache.get(chId);
+   if(!ch||!ch.isTextBased())return i.reply({content:'Invalid text channel.',ephemeral:true});if(!i.guild.roles.cache.has(tr)||!i.guild.roles.cache.has(mm))return i.reply({content:'Invalid role ID.',ephemeral:true});if(d.length!==2||!Number.isInteger(d[0])||!Number.isInteger(d[1])||d[0]<1||d[1]<d[0]||d[1]>10080)return i.reply({content:'Use valid delays like 5,40.',ephemeral:true});if(!Number.isInteger(rate)||rate<1||rate>5)return i.reply({content:'Rating must be 1–5.',ephemeral:true});db.cfg.vouchCh=chId;c.traderRole=tr;c.middlemanRole=mm;c.minDelay=d[0];c.maxDelay=d[1];c.maxRating=rate;save();return i.reply({content:'Settings saved.',ephemeral:true});
+  }
+  const raw=i.fields.getTextInputValue('urls').trim(),urls=raw?raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean):[];if(urls.length>50)return i.reply({content:'Maximum 50 images.',ephemeral:true});if(urls.some(x=>!/^https:\/\//i.test(x)||! /\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(x)))return i.reply({content:'Use HTTPS image URLs ending in png, jpg, jpeg, gif, or webp.',ephemeral:true});c.images=[...new Set(urls)];save();return i.reply({content:'Saved '+c.images.length+' image URLs. Empty list clears them.',ephemeral:true});
+ }
+
     const formFields = {
         mm: [
             ['trade_partner', 'Who are you trading with?', TextInputStyle.Short, true, 'Discord username or user ID'],
@@ -753,11 +779,8 @@ client.on('messageCreate', async msg => {
     // ══════════ 🌟 ITEM AUTO-VOUCH ══════════
     if (cmd === 'vouchtest') {
         if (!isBO(m.id) && !isAdm(m)) return r('⛔ bot owners & admins only');
-        const ch = client.channels.cache.get(C('vouchCh'));
-        if (!ch) return r('item vouch channel not set (`.vouchchannelset`)');
-        ch.send({ embeds: [E(C('logo') + ' Completed Trade (TEST)',
-            '**Item:** 🎁 ' + db.cfg.items[Math.floor(Math.random()*db.cfg.items.length)] + '\n**Status:** ✅ Completed')] });
-        return;
+        const ch=client.channels.cache.get(C('vouchCh'));if(!ch||!ch.isTextBased())return r('item vouch channel not set');
+        try{await ch.send({embeds:[sampleVouchEmbed(g)]});return r('Automated sample posted.');}catch(e){return r('Sample not sent: '+e.message);}
     }
     if (cmd === 'vouchstop' || cmd === 'vouchstart') {
         if (!isBO(m.id) && !isAdm(m)) return r('⛔ bot owners & admins only');
@@ -1052,10 +1075,7 @@ client.on('messageCreate', async msg => {
     }
 });
 
-client.once('ready', () => {
-    console.log('logged in as ' + client.user.tag);
-    loops();
-});
+client.once('ready',async()=>{console.log('logged in as '+client.user.tag);loops();try{const cs=await client.application.commands.fetch(),old=cs.find(x=>x.name==='vouchdashboard');if(old)await old.edit({description:'Open the automated vouch sample dashboard'});else await client.application.commands.create({name:'vouchdashboard',description:'Open the automated vouch sample dashboard'});console.log('/vouchdashboard registered');}catch(e){console.error('Dashboard slash registration failed:',e);}});
 
 const BOT_TOKEN = process.env.TOKEN || process.env.DISCORD_TOKEN;
 if (!BOT_TOKEN) {
