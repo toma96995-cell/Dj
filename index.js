@@ -93,7 +93,7 @@ async function sampleVouchEmbed(g){
  const ratingStars=Math.max(1,Math.min(5,Math.round(rating)));
  const custom=c.emojis.length?c.emojis[Math.floor(Math.random()*c.emojis.length)]:'⭐';
  const e=new EmbedBuilder().setColor(C('color')||'#2b2d31').setTitle('Marketplace Vouch • DEMO')
-  .setDescription('**AUTOMATED PREVIEW — NO TRADE OR CUSTOMER REVIEW TOOK PLACE**\n\n**Trader #1**\n'+'Unknown'\n\n**Trader #2**\n'+'Unknown'\n\n**Middleman**\n'+'Unknown'\n\n━━━━━━━━━━━━━━━━━━━━\n**Sample rating layout**\n'+(custom.repeat(ratingStars))+'  **'+rating.toFixed(1)+'/5**\n\n*Random role-member preview only. These members have not endorsed a trade or written a review.*')
+  .setDescription(`**AUTOMATED PREVIEW — NO TRADE OR CUSTOMER REVIEW TOOK PLACE**\n\n**Trader #1**\nUnknown\n\n**Trader #2**\nUnknown\n\n**Middleman**\nUnknown\n\n━━━━━━━━━━━━━━━━━━━━\n**Sample rating layout**\n${custom.repeat(ratingStars)}  **${rating.toFixed(1)}/5**\n\n*Random role-member preview only. These members have not endorsed a trade or written a review.*`)
   .setFooter({text:'Automated demonstration • Not verified trade feedback'});
  if(c.images.length)e.setImage(c.images[Math.floor(Math.random()*c.images.length)]);
  return e;
@@ -1151,7 +1151,7 @@ client.on('messageCreate', async msg => {
             '🔒 `.save` — Backs up all channels, roles, and member roles to backup.json\n' +
             '🔒 `.restore` — Full server recovery from backup\n' +
             '🔒 `.sync [guild_id]` — Force syncs slash commands',
-            'mm2trades — Administrator & Owner Help'
+            'SkyCoach Bot — Administrator & Owner Help'
         ));
     }
 });
