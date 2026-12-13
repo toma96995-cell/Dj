@@ -49,7 +49,7 @@ let db = {
         color: '#2b2d31', // Dark theme color matching the screenshot
         smallBanner: false,
         logo: '✅',
-        mmRole: '', autommRole: '', flopRole: '', purchaseRole: '', supportRole: '',
+        mmRole: '', autommRole: '', flopRole: '', purchaseRole: '', supportRole: '', ticketNotifyRole: '',
         ticketCat: '', transcriptCh: '', mmTosCh: '', vouchCh: '', autommCh: '',
         autommMins: 10, itemMins: 20,
         staffCh: '', logsCh: '',
@@ -118,8 +118,11 @@ async function mkTicket(guild, user, type) {
         new ButtonBuilder().setCustomId('ticket_close').setLabel('Close').setEmoji('🔒').setStyle(ButtonStyle.Danger),
         new ButtonBuilder().setCustomId('ticket_transfer').setLabel('Transfer').setEmoji('🔄').setStyle(ButtonStyle.Primary)
     );
+    const notifyRoleId = C('ticketNotifyRole');
+    const notifyRole = notifyRoleId ? guild.roles.cache.get(notifyRoleId) : null;
     await ch.send({
-        content: '<@' + user.id + '>',
+        content: '<@' + user.id + '>' + (notifyRole ? ' <@&' + notifyRole.id + '>' : ''),
+        allowedMentions: { users: [user.id], roles: notifyRole ? [notifyRole.id] : [] },
         embeds: [E('🎫 ' + type + ' Ticket', 'Welcome <@' + user.id + '>! A staff member will be with you shortly.' + (C('mmTosCh') ? '\n\nWhile you wait, read the TOS: <#' + C('mmTosCh') + '>' : ''))],
         components: [ticketControls]
     });
@@ -812,7 +815,7 @@ client.on('messageCreate', async msg => {
     // ══════════ 🔒 SERVER ROLES & TICKET SETUP ══════════
     const setup = {
         middlemanroleset:'mmRole', autommroleset:'autommRole', floproleset:'flopRole',
-        setflopacceptrole:'flopRole', purchaseroleset:'purchaseRole', supportroleset:'supportRole',
+        setflopacceptrole:'flopRole', purchaseroleset:'purchaseRole', supportroleset:'supportRole',\n        ticketnotifyroleset:'ticketNotifyRole',
         ticketset:'ticketCat', tickettranscriptsset:'transcriptCh',
         mmtoschannel:'mmTosCh', mmvouchchannel:'vouchCh',
         setstaffchatchannel:'staffCh', setlogschannel:'logsCh'
