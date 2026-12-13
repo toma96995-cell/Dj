@@ -112,9 +112,16 @@ async function mkTicket(guild, user, type) {
     db.tix[ch.id] = { creator: user.id, claimer: null, type };
     db.tixCount++;
     save();
+    const ticketControls = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('ticket_claim').setLabel('Claim').setEmoji('🙋').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId('ticket_add').setLabel('Add User').setEmoji('➕').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('ticket_close').setLabel('Close').setEmoji('🔒').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId('ticket_transfer').setLabel('Transfer').setEmoji('🔄').setStyle(ButtonStyle.Primary)
+    );
     await ch.send({
         content: '<@' + user.id + '>',
-        embeds: [E('🎫 ' + type + ' Ticket', 'Welcome <@' + user.id + '>! A staff member will be with you shortly.' + (C('mmTosCh') ? '\n\nWhile you wait, read the TOS: <#' + C('mmTosCh') + '>' : ''))]
+        embeds: [E('🎫 ' + type + ' Ticket', 'Welcome <@' + user.id + '>! A staff member will be with you shortly.' + (C('mmTosCh') ? '\n\nWhile you wait, read the TOS: <#' + C('mmTosCh') + '>' : ''))],
+        components: [ticketControls]
     });
     return ch;
 }
@@ -279,6 +286,57 @@ client.on('interactionCreate', async i => {
         ));
         return i.showModal(modal);
     };
+
+    const ticketInfo = i.channel && db.tix[i.channel.id];
+    const ticketStaff = (member, info) => {
+        if (!member || !info) return false;
+        if (member.permissions.has(PermissionFlagsBits.Administrator) || member.id === i.guild?.ownerId) return true;
+        const roleKey = /middleman/i.test(info.type) ? 'mmRole'
+            : /automm/i.test(info.type) ? 'autommRole'
+            : /item/i.test(info.type) ? 'purchaseRole' : 'supportRole';
+        const roleId = C(roleKey);
+        return Boolean(roleId && member.roles.cache.has(roleId));
+    };
+
+    if (i.isButton() && ['ticket_claim','ticket_add','ticket_close','ticket_transfer'].includes(i.customId)) {
+        if (!i.guild || !ticketInfo) return i.reply({ content: 'This ticket is not registered or has already closed.', ephemeral: true });
+        if (!ticketStaff(i.member, ticketInfo)) return i.reply({ content: 'Only the assigned ticket staff or an administrator can use these controls.', ephemeral: true });
+        if (i.customId === 'ticket_claim') {
+            if (ticketInfo.claimer && ticketInfo.claimer !== i.user.id) return i.reply({ content: 'This ticket is already claimed by <@' + ticketInfo.claimer + '>.', ephemeral: true });
+            ticketInfo.claimer = i.user.id; save();
+            await i.channel.send({ embeds: [E('🙋 Ticket Claimed', 'This ticket is now being handled by <@' + i.user.id + '>.')] });
+            return i.reply({ content: 'You claimed this ticket.', ephemeral: true });
+        }
+        if (i.customId === 'ticket_close') {
+            await i.reply({ content: 'Closing ticket and saving transcript…', ephemeral: true });
+            return shutTicket(i.channel, i.user);
+        }
+        const modalId = i.customId === 'ticket_add' ? 'ticket_add_modal' : 'ticket_transfer_modal';
+        const modal = new ModalBuilder().setCustomId(modalId).setTitle(i.customId === 'ticket_add' ? 'Add a member' : 'Transfer ticket');
+        modal.addComponents(new ActionRowBuilder().addComponents(
+            new TextInputBuilder().setCustomId('member_id').setLabel('Discord user ID or @mention').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(30)
+        ));
+        return i.showModal(modal);
+    }
+
+    if (i.isModalSubmit() && ['ticket_add_modal','ticket_transfer_modal'].includes(i.customId)) {
+        const info = i.channel && db.tix[i.channel.id];
+        if (!i.guild || !info) return i.reply({ content: 'This ticket is no longer active.', ephemeral: true });
+        if (!ticketStaff(i.member, info)) return i.reply({ content: 'Only the assigned ticket staff or an administrator can use this control.', ephemeral: true });
+        const raw = i.fields.getTextInputValue('member_id').trim();
+        const id = raw.match(/\\d{15,22}/)?.[0];
+        if (!id) return i.reply({ content: 'Enter a valid Discord user ID or mention.', ephemeral: true });
+        const member = await i.guild.members.fetch(id).catch(() => null);
+        if (!member) return i.reply({ content: 'That member is not in this server.', ephemeral: true });
+        await i.channel.permissionOverwrites.edit(member, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
+        if (i.customId === 'ticket_transfer_modal') {
+            info.claimer = member.id; save();
+            await i.channel.send({ content: '🔄 Ticket transferred to <@' + member.id + '> by <@' + i.user.id + '>.' });
+        } else {
+            await i.channel.send({ content: '➕ <@' + member.id + '> was added to this ticket by <@' + i.user.id + '>.' });
+        }
+        return i.reply({ content: i.customId === 'ticket_add_modal' ? 'Member added to the ticket.' : 'Ticket transferred.', ephemeral: true });
+    }
 
     if (i.isButton()) {
         const buttons = {
