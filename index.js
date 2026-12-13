@@ -6,7 +6,7 @@ const fs = require('fs');
 const {
     Client, GatewayIntentBits, Partials, EmbedBuilder,
     ActionRowBuilder, ButtonBuilder, ButtonStyle,
-    StringSelectMenuBuilder, PermissionFlagsBits,
+    StringSelectMenuBuilder, ChannelSelectMenuBuilder, PermissionFlagsBits,
     ChannelType, AuditLogEvent, ModalBuilder, TextInputBuilder, TextInputStyle
 } = require('discord.js');
 
@@ -52,7 +52,7 @@ let db = {
         mmRole: '', autommRole: '', flopRole: '', purchaseRole: '', supportRole: '', ticketNotifyRole: '',
         ticketCat: '', transcriptCh: '', mmTosCh: '', vouchCh: '', autommCh: '',
         autommMins: 10, itemMins: 20,
-        vouchDashboard: { traderRole:'', middlemanRole:'', minDelay:5, maxDelay:40, maxRating:5, images:[] },
+        vouchDashboard: { traderRole:'', middlemanRole:'', minDelay:5, maxDelay:40, maxRating:5, images:[], emojis:[] },
         staffCh: '', logsCh: '',
         wallets: { btc:'', eth:'', ltc:'', sol:'', usdt:'', usdc:'' },
         cEmojis: { btc:'₿', eth:'Ξ', ltc:'Ł', sol:'◎', usdt:'₮', usdc:'$' },
@@ -76,18 +76,24 @@ const isBO = id => isPO(id) || db.botOwners.includes(id);
 const isAdm = m => isPO(m.id) || m.id === m.guild.ownerId || m.permissions.has(PermissionFlagsBits.Administrator);
 const C = k => db.cfg[k] || '';
 const coins = ['btc','eth','ltc','sol','usdt','usdc'];
-const vouchCfg=()=>db.cfg.vouchDashboard||(db.cfg.vouchDashboard={traderRole:'',middlemanRole:'',minDelay:5,maxDelay:40,maxRating:5,images:[]});
+const vouchCfg=()=>{const c=db.cfg.vouchDashboard||(db.cfg.vouchDashboard={});c.traderRole=c.traderRole||'';c.middlemanRole=c.middlemanRole||'';c.minDelay=c.minDelay||5;c.maxDelay=c.maxDelay||40;c.maxRating=c.maxRating||5;c.images=Array.isArray(c.images)?c.images:[];c.emojis=Array.isArray(c.emojis)?c.emojis:[];return c;};
 const canManageVouches=m=>Boolean(m&&(isAdm(m)||isBO(m.id)));
 function sampleVouchEmbed(g){
- const c=vouchCfg(),ms=[...g.members.cache.values()],ts=ms.filter(x=>!x.user.bot&&x.roles.cache.has(c.traderRole)),mms=ms.filter(x=>!x.user.bot&&x.roles.cache.has(c.middlemanRole));
+ const c=vouchCfg(),ms=[...g.members.cache.values()],ts=ms.filter(x=>!x.user.bot&&c.traderRole&&x.roles.cache.has(c.traderRole)),mms=ms.filter(x=>!x.user.bot&&c.middlemanRole&&x.roles.cache.has(c.middlemanRole));
  if(ts.length<2)throw Error('Trader role needs at least two cached members.');
  if(!mms.length)throw Error('No cached member has the middleman role.');
- const pool=db.cfg.items?.length?db.cfg.items:['MM2 item'],item=pool[Math.floor(Math.random()*pool.length)],rating=1+Math.floor(Math.random()*Math.max(1,Math.min(5,Number(c.maxRating)||5)));
- const e=E((C('logo')||'⭐')+' Automated Vouch Sample','**AUTOMATED DEMO — NOT A REAL TRADE OR TESTIMONIAL**\n\n**Trader A:** Sample participant\n**Trader B:** Sample participant\n**Middleman:** Sample middleman\n**Item:** '+item+'\n**Sample rating:** '+'⭐'.repeat(rating)+' ('+rating+'/5)\n\n*For demonstration only; no member is represented as endorsing a real trade.*');
- if(c.images?.length)e.setImage(c.images[Math.floor(Math.random()*c.images.length)]);return e;
+ const rating=1+Math.floor(Math.random()*Math.max(1,Math.min(5,Number(c.maxRating)||5)));
+ const custom=c.emojis?.length?c.emojis[Math.floor(Math.random()*c.emojis.length)]:'⭐';
+ const e=E(custom+' Automated Vouch Sample','**AUTOMATED DEMO — NOT A REAL TRADE OR TESTIMONIAL**\\n\\n**Trader #1:** Sample participant\\n**Trader #2:** Sample participant\\n**Middleman:** Sample middleman\\n**Sample rating:** '+('⭐'.repeat(rating))+' ('+rating+'/5)\\n\\n*For demonstration only; no member is represented as endorsing a real trade.*');
+ if(c.images?.length)e.setImage(c.images[Math.floor(Math.random()*c.images.length)]);
+ return e;
 }
 function vouchDashboardPayload(){
- const c=vouchCfg();return {embeds:[E('⭐ Automated Vouch Dashboard','**Status:** '+(db.itemOn?'🟢 Running':'⏸️ Paused')+'\n**Channel:** '+(C('vouchCh')?'<#'+C('vouchCh')+'>':'Not set')+'\n**Trader role:** '+(c.traderRole?'<@&'+c.traderRole+'>':'Not set')+'\n**Middleman role:** '+(c.middlemanRole?'<@&'+c.middlemanRole+'>':'Not set')+'\n**Delay:** '+c.minDelay+'–'+c.maxDelay+' minutes\n**Max rating:** '+c.maxRating+'/5\n**Images:** '+c.images.length+'/50\n\n*Automated demo content only.*')],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vd_settings').setLabel('Configure').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('vd_images').setLabel('Images').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId('vd_test').setLabel('Send sample').setStyle(ButtonStyle.Secondary)),new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vd_start').setLabel('Start').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId('vd_pause').setLabel('Pause').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId('vd_refresh').setLabel('Refresh').setStyle(ButtonStyle.Secondary))]};
+ const c=vouchCfg();return {embeds:[E('⭐ Automated Vouch Dashboard','**Status:** '+(db.itemOn?'🟢 Running':'⏸️ Paused')+'\\n**Channel:** '+(C('vouchCh')?'<#'+C('vouchCh')+'>':'Not set')+'\\n**Trader role:** '+(c.traderRole?'<@&'+c.traderRole+'>':'Not set')+'\\n**Middleman role:** '+(c.middlemanRole?'<@&'+c.middlemanRole+'>':'Not set')+'\\n**Delay:** '+c.minDelay+'–'+c.maxDelay+' minutes\\n**Max rating:** '+c.maxRating+'/5\\n**Images:** '+c.images.length+'/50\\n**Custom emojis:** '+(c.emojis||[]).length+'/6\\n\\n*Automated demo content only.*')],components:[
+ new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vd_settings').setLabel('Configure roles & delay').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('vd_images').setLabel('Images').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId('vd_test').setLabel('Send sample').setStyle(ButtonStyle.Secondary)),
+ new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vd_channel').setLabel('Pick channel').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId('vd_emojis').setLabel('Manage emojis').setStyle(ButtonStyle.Secondary)),
+ new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vd_start').setLabel('Start').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId('vd_pause').setLabel('Pause').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId('vd_refresh').setLabel('Refresh').setStyle(ButtonStyle.Secondary))
+ ]};
 }
 
 
@@ -258,12 +264,32 @@ client.on('interactionCreate', async i => {
  if(i.isButton()&&i.customId.startsWith('vd_')){
   if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});
   if(i.customId==='vd_refresh')return i.update(vouchDashboardPayload());
+  if(i.customId==='vd_channel'){
+   return i.reply({content:'Choose the channel where automated sample posts should be sent:',components:[new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId('vd_channel_select').setPlaceholder('Select a text channel').setChannelTypes(ChannelType.GuildText).setMinValues(1).setMaxValues(1))],ephemeral:true});
+  }
+  if(i.customId==='vd_emojis'){
+   const available=[...i.guild.emojis.cache.values()].slice(0,25);
+   if(!available.length)return i.reply({content:'This server has no custom emojis available.',ephemeral:true});
+   const options=available.map(e=>({label:e.name.slice(0,100),value:e.id,emoji:{id:e.id,name:e.name}}));
+   const menu=new StringSelectMenuBuilder().setCustomId('vd_emoji_select').setPlaceholder('Choose up to 6 server emojis').setMinValues(0).setMaxValues(Math.min(6,options.length)).addOptions(options);
+   return i.reply({content:'Select up to 6 custom emojis from this server. Your selection replaces the current list.',components:[new ActionRowBuilder().addComponents(menu)],ephemeral:true});
+  }
   if(['vd_start','vd_pause'].includes(i.customId)){db.itemOn=i.customId==='vd_start';save();return i.update(vouchDashboardPayload());}
   if(i.customId==='vd_test'){const ch=C('vouchCh')&&client.channels.cache.get(C('vouchCh'));if(!ch||!ch.isTextBased())return i.reply({content:'Set a valid channel first.',ephemeral:true});try{await ch.send({embeds:[sampleVouchEmbed(i.guild)]});return i.reply({content:'Sample posted.',ephemeral:true});}catch(e){return i.reply({content:e.message,ephemeral:true});}}
   const c=vouchCfg(),settings=i.customId==='vd_settings',m=new ModalBuilder().setCustomId(settings?'vd_settings_modal':'vd_images_modal').setTitle(settings?'Vouch settings':'Manage images');
   if(settings)m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('ch').setLabel('Posting channel ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(C('vouchCh')||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('tr').setLabel('Trader role ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.traderRole||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('mm').setLabel('Middleman role ID').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.middlemanRole||'')),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('delay').setLabel('Min,max delay (minutes)').setStyle(TextInputStyle.Short).setRequired(true).setValue(c.minDelay+','+c.maxDelay)),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('rate').setLabel('Max sample rating 1–5').setStyle(TextInputStyle.Short).setRequired(true).setValue(String(c.maxRating))));
   else m.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('urls').setLabel('HTTPS image URLs, one per line (max 50)').setStyle(TextInputStyle.Paragraph).setRequired(false).setValue(c.images.join('\n').slice(0,4000))));
   return i.showModal(m);
+ }
+ if(i.isChannelSelectMenu()&&i.customId==='vd_channel_select'){
+  if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});
+  const ch=i.channels.first();if(!ch||ch.type!==ChannelType.GuildText)return i.reply({content:'Choose a text channel.',ephemeral:true});
+  db.cfg.vouchCh=ch.id;save();return i.update({content:'Vouch sample channel set to <#'+ch.id+'>.',components:[]});
+ }
+ if(i.isStringSelectMenu()&&i.customId==='vd_emoji_select'){
+  if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});
+  const c=vouchCfg();c.emojis=i.values.slice(0,6).map(id=>{const e=i.guild.emojis.cache.get(id);return e?e.toString():null;}).filter(Boolean);
+  save();return i.update({content:'Saved '+c.emojis.length+'/6 server emojis.',components:[]});
  }
  if(i.isModalSubmit()&&['vd_settings_modal','vd_images_modal'].includes(i.customId)){
   if(!i.guild||!canManageVouches(i.member))return i.reply({content:'No permission.',ephemeral:true});const c=vouchCfg();
