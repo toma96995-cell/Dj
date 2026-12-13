@@ -78,10 +78,13 @@ const coins = ['btc','eth','ltc','sol','usdt','usdc'];
 
 // ─── embed builder ───
 function E(title, desc, footer = C('name')) {
+    const description = String(desc ?? '');
     const e = new EmbedBuilder()
-        .setTitle(title).setDescription(desc)
+        .setTitle(title).setDescription(description.slice(0, 4096))
         .setColor(C('color')).setTimestamp()
         .setFooter({ text: footer });
+    // Preserve text beyond Discord's 4,096-character description limit.
+    e._descriptionOverflow = description.slice(4096);
     if (C('icon')) e.setThumbnail(C('icon'));
     if (C('banner') && !C('smallBanner')) e.setImage(C('banner'));
     return e;
@@ -271,7 +274,28 @@ client.on('messageCreate', async msg => {
     const cmd = (parts.shift() || '').toLowerCase();
     const args = parts;
     const m = msg.member, g = msg.guild;
-    const r = t => msg.reply(typeof t === 'string' ? { embeds: [E('ℹ️ ' + C('name'), t)] } : { embeds: [t] });
+    const r = async t => {
+        if (typeof t === 'string') return msg.reply({ embeds: [E('ℹ️ ' + C('name'), t)] });
+        const first = await msg.reply({ embeds: [t] });
+        let remaining = t?._descriptionOverflow || '';
+        let page = 2;
+        while (remaining.length) {
+            // Send continuation pages as separate messages so both the per-embed
+            // 4,096-character limit and the per-message 6,000-character limit are respected.
+            let cut = Math.min(4096, remaining.length);
+            if (cut < remaining.length) {
+                const newline = remaining.lastIndexOf('\n', cut);
+                if (newline > cut / 2) cut = newline;
+            }
+            const chunk = remaining.slice(0, cut);
+            remaining = remaining.slice(cut).replace(/^\n/, '');
+            await msg.channel.send({
+                embeds: [E((t.data.title || 'Help') + ' (continued ' + page + ')', chunk, t.data.footer?.text || C('name'))]
+            });
+            page++;
+        }
+        return first;
+    };
     const men = msg.mentions.members.first();
     const time = s => { const u = {s:1,m:60,h:3600,d:86400}; return parseInt(s) * (u[s.slice(-1)] || 60) * 1000; };
 
