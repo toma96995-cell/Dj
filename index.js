@@ -1,4 +1,4 @@
-// mm2trades bot — full command set
+// SkyCoach Bot — full command set
 // discord.js v14
 require('dotenv').config();   // ← loads .env
 
@@ -43,7 +43,7 @@ let db = {
     pruneOn: false,
     wl: { manualrole: [], botadd: [] },
     cfg: {
-        name: 'mm2trades',
+        name: 'SkyCoach Bot',
         banner: 'https://i.imgur.com/Ci6MVQj.gif',
         icon: 'https://i.imgur.com/OLrb5hi.gif',
         color: '#2b2d31', // Dark theme color matching the screenshot
@@ -57,7 +57,7 @@ let db = {
         wallets: { btc:'', eth:'', ltc:'', sol:'', usdt:'', usdc:'' },
         cEmojis: { btc:'₿', eth:'Ξ', ltc:'Ł', sol:'◎', usdt:'₮', usdc:'$' },
         items: ['Chroma Luger','Chroma Fang','Batwing','Nik\'s Scythe','Icewing','Chroma Gingerblade'],
-        tos: 'By using mm2trades services you agree to all terms below.',
+        tos: 'By using SkyCoach Bot services you agree to all terms below.',
         ttos: 'Trading Terms of Service — all trades must go through a verified middleman.',
         stos: 'Support & Scam Reporting TOS.'
     }
@@ -93,7 +93,7 @@ async function sampleVouchEmbed(g){
  const ratingStars=Math.max(1,Math.min(5,Math.round(rating)));
  const custom=c.emojis.length?c.emojis[Math.floor(Math.random()*c.emojis.length)]:'⭐';
  const e=new EmbedBuilder().setColor(C('color')||'#2b2d31').setTitle('Marketplace Vouch • DEMO')
-  .setDescription('**AUTOMATED PREVIEW — NO TRADE OR CUSTOMER REVIEW TOOK PLACE**\n\n**Trader #1**\n'+(first.displayName||first.user.username)+' (`@'+first.user.username+'`)\n\n**Trader #2**\n'+(second.displayName||second.user.username)+' (`@'+second.user.username+'`)\n\n**Middleman**\n'+(middleman.displayName||middleman.user.username)+' (`@'+middleman.user.username+'`)\n\n━━━━━━━━━━━━━━━━━━━━\n**Sample rating layout**\n'+(custom.repeat(ratingStars))+'  **'+rating.toFixed(1)+'/5**\n\n*Random role-member preview only. These members have not endorsed a trade or written a review.*')
+  .setDescription('**AUTOMATED PREVIEW — NO TRADE OR CUSTOMER REVIEW TOOK PLACE**\n\n**Trader #1**\n'+'Unknown'\n\n**Trader #2**\n'+'Unknown'\n\n**Middleman**\n'+'Unknown'\n\n━━━━━━━━━━━━━━━━━━━━\n**Sample rating layout**\n'+(custom.repeat(ratingStars))+'  **'+rating.toFixed(1)+'/5**\n\n*Random role-member preview only. These members have not endorsed a trade or written a review.*')
   .setFooter({text:'Automated demonstration • Not verified trade feedback'});
  if(c.images.length)e.setImage(c.images[Math.floor(Math.random()*c.images.length)]);
  return e;
@@ -1041,7 +1041,7 @@ client.on('messageCreate', async msg => {
 
     // ══════════ HELP ══════════
     if (cmd === 'help') {
-        return r(E('mm2trades — Middleman & Staff Help',
+        return r(E('SkyCoach Bot — Middleman & Staff Help',
             'Welcome to the Middleman & Staff Command Center!\nBelow are all commands available for Middlemen, Ticket Handlers, and Members.\n\n' +
             '👑 Looking for Administrator & Server Setup commands? Run `.help2`.\n\n' +
             '🎫 **Ticket Handling Commands**\n' +
@@ -1083,12 +1083,12 @@ client.on('messageCreate', async msg => {
             '`.avoidscams` — Scam awareness and prevention guide\n' +
             '`.supporttos` — Displays the 9-section Support & Scam Reporting TOS\n' +
             '`.rules` — Server rules and guidelines',
-            'mm2trades • Run .help2 for Administrator & Whitelist Commands'
+            'SkyCoach Bot • Run .help2 for Administrator & Whitelist Commands'
         ));
     }
     
     if (cmd === 'help2') {
-        return r(E('mm2trades — Administrator & Owner Help',
+        return r(E('SkyCoach Bot — Administrator & Owner Help',
             'Full administration, automated vouches, server setup, and anti-nuke controls.\n\n' +
             '✨ Bot Owners can use commands on different people (`.temp @user`, `.fill @user`, `.vouchset @user` ...), launch panels, and run tests.\n' +
             '🔒 Bot Owners CANNOT modify role sets, server settings (`.set`), or antinuke recovery (`.save`/`.restore`/`.sync`).\n\n' +
