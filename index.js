@@ -713,14 +713,7 @@ client.on('messageCreate', async msg => {
     }
     if (cmd === 'botowners') return r(E('👑 Authorized Bot Owners', db.botOwners.map(i => '<@' + i + '>').join('\n') || 'none'));
 
-    if (cmd === 'vouchset') {
-        if (!isBO(m.id)) return r('⛔ bot owners only');
-        const t = men || m;
-        const n = parseInt(args[1]), rt = parseFloat(args[2]);
-        if (isNaN(n) || isNaN(rt)) return r('Usage: `.vouchset [@user] <amount> <rating>`');
-        db.vouches[t.id] = { n, r: rt, rev: (db.vouches[t.id] && db.vouches[t.id].rev) || [] }; save();
-        return r(E('✅ Vouches Set', '<@' + t.id + '> now has **' + n + '** vouches at **' + rt + '⭐**.'));
-    }
+0
     if (cmd === 'forcegiveroles') {
         if (!isBO(m.id)) return r('⛔ bot owners only');
         if (!men) return r('Usage: `.forcegiveroles @user @role...`');
