@@ -89,8 +89,9 @@ async function sampleVouchEmbed(g){
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  const first=pick(traders),second=pick(traders.filter(x=>x.id!==first.id)),middleman=pick(middlemen);
  const rating=1+Math.floor(Math.random()*Math.max(1,Math.min(5,Number(c.maxRating)||5)));
+ const custom=c.emojis.length?c.emojis[Math.floor(Math.random()*c.emojis.length)]:'⭐';
  const e=new EmbedBuilder().setColor(C('color')||'#2b2d31').setTitle('Marketplace Vouch • DEMO')
-  .setDescription('**AUTOMATED PREVIEW — NO TRADE OR CUSTOMER REVIEW TOOK PLACE**\n\n**Trader #1**\n<@'+first.id+'>\n\n**Trader #2**\n<@'+second.id+'>\n\n**Middleman**\n<@'+middleman.id+'>\n\n━━━━━━━━━━━━━━━━━━━━\n**Sample rating layout**\n'+('⭐'.repeat(rating))+'  **'+rating+'/5**\n\n*Random role-member preview only. These members have not endorsed a trade or written a review.*')
+  .setDescription('**AUTOMATED PREVIEW — NO TRADE OR CUSTOMER REVIEW TOOK PLACE**\n\n**Trader #1**\n<@'+first.id+'>\n\n**Trader #2**\n<@'+second.id+'>\n\n**Middleman**\n<@'+middleman.id+'>\n\n━━━━━━━━━━━━━━━━━━━━\n**Sample rating layout**\n'+(custom.repeat(rating))+'  **'+rating+'/5**\n\n*Random role-member preview only. These members have not endorsed a trade or written a review.*')
   .setFooter({text:'Automated demonstration • Not verified trade feedback'});
  if(c.images.length)e.setImage(c.images[Math.floor(Math.random()*c.images.length)]);
  return e;
